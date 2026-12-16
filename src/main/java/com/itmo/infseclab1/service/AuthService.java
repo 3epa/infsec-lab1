@@ -5,6 +5,7 @@ import com.itmo.infseclab1.dto.AuthResponse;
 import com.itmo.infseclab1.entity.Role;
 import com.itmo.infseclab1.entity.User;
 import com.itmo.infseclab1.repository.UserRepository;
+import com.itmo.infseclab1.security.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,6 +20,7 @@ import java.util.Locale;
 public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
 
     @Transactional
     public AuthResponse register(AuthRequest request) {
@@ -36,11 +38,13 @@ public class AuthService {
 
         userRepository.save(user);
 
+        String token = jwtService.generateToken(user);
+
         return new AuthResponse(
                 "User registered successfully",
                 user.getUsername(),
                 user.getRole(),
-                null
+                token
         );
     }
 
@@ -52,11 +56,13 @@ public class AuthService {
                         HttpStatus.UNAUTHORIZED, "Invalid username or password"
                 ));
 
+        String token = jwtService.generateToken(user);
+
         return new AuthResponse(
                 "Login successful",
                 user.getUsername(),
                 user.getRole(),
-                null
+                token
         );
     }
 

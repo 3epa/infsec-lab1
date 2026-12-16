@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.List;
 
@@ -46,9 +47,15 @@ public class DataItemService {
     }
 
     @Transactional
-    public void delete(Long id) {
+    public void delete(Long id, String currentUsername, boolean isAdmin) {
         DataItem item = dataItemRepository.findWithAuthorById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Data item not found"));
+
+        boolean isOwner = item.getAuthor().getUsername().equals(currentUsername);
+        if (!isOwner && !isAdmin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can delete only your own items");
+        }
+
         dataItemRepository.delete(item);
     }
 
@@ -56,9 +63,9 @@ public class DataItemService {
     private DataItemResponse toResponse(DataItem item) {
         return new DataItemResponse(
                 item.getId(),
-                item.getTitle(),
-                item.getContent(),
-                item.getAuthor().getUsername(),
+                HtmlUtils.htmlEscape(item.getTitle()),
+                HtmlUtils.htmlEscape(item.getContent()),
+                HtmlUtils.htmlEscape(item.getAuthor().getUsername()),
                 item.getCreatedAt()
         );
     }
