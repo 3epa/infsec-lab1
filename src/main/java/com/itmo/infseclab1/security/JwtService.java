@@ -13,7 +13,7 @@ import javax.crypto.SecretKey;
 import java.util.Date;
 
 @Service
-public class JwtService {
+public final class JwtService {
     private final SecretKey signingKey;
     private final long expirationMs;
 

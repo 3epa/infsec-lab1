@@ -8,4 +8,8 @@ public record ErrorResponse(
         String error,
         Map<String, String> details,
         Instant timestamp
-) {}
+) {
+    public ErrorResponse {
+        details = (details == null) ? Map.of() : Map.copyOf(details);
+    }
+}
