@@ -25,7 +25,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U infsec_test_user -d infsec_test_db"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -200,6 +200,7 @@ jobs:
       - name: Run OWASP Dependency-Check
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          MAVEN_OPTS: --enable-native-access=ALL-UNNAMED
         run: |
           if [ -n "$NVD_API_KEY" ]; then
             ./mvnw dependency-check:check -DnvdApiKey="$NVD_API_KEY"
@@ -247,6 +248,7 @@ jobs:
       - name: Run Trivy FS scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: 'v0.77.0'
           scan-type: 'fs'
           scan-ref: '.'
           scanners: 'vuln,secret,misconfig'
