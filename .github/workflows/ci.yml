@@ -85,20 +85,19 @@ jobs:
         with:
           name: sast-spotbugs-report
           path: |
-            target/spotbugsXml.xml
-            target/spotbugs.html
+            target/spotbugs.xml
           if-no-files-found: ignore
 
       - name: Generate SpotBugs Summary
         if: always()
         run: |
-          echo "## SAST (SpotBugs + Find Security Bugs)" >> "$GITHUB_STEP_SUMMARY"
+          echo "## SAST - SpotBugs + Find Security Bugs" >> "$GITHUB_STEP_SUMMARY"
           python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           import os, xml.etree.ElementTree as ET
 
-          if os.path.exists("target/spotbugsXml.xml"):
-              root = ET.parse("target/spotbugsXml.xml").getroot()
-              bugs = root.findall("BugInstance")
+          if os.path.exists("target/spotbugs.xml"):
+              root = ET.parse("target/spotbugs.xml").getroot()
+              bugs = root.findall(".//BugInstance")
               print(f"- **Issues found:** {len(bugs)}")
           else:
               print("- **Report:** not generated")
@@ -141,6 +140,35 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:java-kotlin"
+          output: codeql-results
+
+      - name: Upload CodeQL Report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sast-codeql-report
+          path: codeql-results/
+          if-no-files-found: ignore
+
+      - name: Generate CodeQL Summary
+        if: always()
+        run: |
+          echo "## SAST - CodeQL" >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import glob, json
+
+          files = sorted(glob.glob("codeql-results/*.sarif"))
+          if files:
+              alerts = 0
+              for path in files:
+                  with open(path, encoding="utf-8") as f:
+                      data = json.load(f)
+                  for run in data.get("runs") or []:
+                      alerts += len(run.get("results") or [])
+              print(f"- **Alerts found:** {alerts}")
+          else:
+              print("- **Report:** not generated")
+          EOF
 
   sca-dependency-check:
     name: SCA - OWASP Dependency-Check
@@ -185,14 +213,13 @@ jobs:
         with:
           name: sca-dependency-check-report
           path: |
-            target/dependency-check-report.html
             target/dependency-check-report.json
           if-no-files-found: ignore
 
       - name: Generate Dependency-Check Summary
         if: always()
         run: |
-          echo "## SCA (OWASP Dependency-Check)" >> "$GITHUB_STEP_SUMMARY"
+          echo "## SCA - OWASP Dependency-Check" >> "$GITHUB_STEP_SUMMARY"
           python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           import json, os
 
@@ -208,17 +235,16 @@ jobs:
           EOF
 
   sca-trivy:
-    name: SCA & Secrets - Trivy
+    name: SCA - Trivy
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Run Trivy FS scan (JSON report)
+      - name: Run Trivy FS scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: 'fs'
@@ -228,26 +254,7 @@ jobs:
           ignore-unfixed: 'true'
           format: 'json'
           output: 'trivy-report.json'
-          exit-code: '0'
-
-      - name: Run Trivy FS scan (SARIF & Quality Gate)
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          scanners: 'vuln,secret,misconfig'
-          severity: 'CRITICAL,HIGH'
-          ignore-unfixed: 'true'
-          format: 'sarif'
-          output: 'trivy-results.sarif'
           exit-code: '1'
-          skip-setup-trivy: 'true'
-
-      - name: Upload Trivy SARIF to GitHub Security
-        if: always()
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: 'trivy-results.sarif'
 
       - name: Upload Trivy Report
         if: always()
@@ -256,13 +263,12 @@ jobs:
           name: sca-trivy-report
           path: |
             trivy-report.json
-            trivy-results.sarif
           if-no-files-found: ignore
 
       - name: Generate Trivy Summary
         if: always()
         run: |
-          echo "## SCA & Secrets (Trivy)" >> "$GITHUB_STEP_SUMMARY"
+          echo "## SCA - Trivy" >> "$GITHUB_STEP_SUMMARY"
           python3 - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           import json, os
 
